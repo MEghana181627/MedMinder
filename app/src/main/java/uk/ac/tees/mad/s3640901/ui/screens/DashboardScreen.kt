@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +23,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -130,10 +129,11 @@ fun DashboardScreen(
                         medication = medication
                     ) ?: return@mapNotNull null
 
-                val existingOutcome = outcomes.firstOrNull { outcome ->
-                    outcome.medicationId == medication.id &&
-                            outcome.scheduledAt == nextDose
-                }
+                val existingOutcome =
+                    outcomes.firstOrNull { outcome ->
+                        outcome.medicationId == medication.id &&
+                                outcome.scheduledAt == nextDose
+                    }
 
                 UpcomingDose(
                     medication = medication,
@@ -201,7 +201,8 @@ fun DashboardScreen(
                     )
 
                 medicationDao.deactivateMedication(
-                    medicationId = medication.id
+                    medicationId = medication.id,
+                    deactivatedAt = System.currentTimeMillis()
                 )
             }
         }
@@ -249,6 +250,7 @@ fun DashboardScreen(
             appendLine(
                 "Schedule: ${medication.scheduleType}"
             )
+
             appendLine(
                 "Details: ${medication.scheduleValue}"
             )
@@ -542,7 +544,7 @@ private fun EmptyDashboardContent(
         )
 
         Text(
-            text = "Use Add or History at the top of the screen.",
+            text = "Use the buttons at the top of the screen.",
             modifier = Modifier.padding(top = 12.dp)
         )
 

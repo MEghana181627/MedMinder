@@ -59,9 +59,11 @@ private enum class HistoryFilter(
     SKIPPED("Skipped", DoseStatus.SKIPPED)
 }
 
-private data class HistoryItem(
+private data class HistoryActivity(
     val medication: MedicationEntity,
-    val outcome: MedicationDoseOutcomeEntity?
+    val outcome: MedicationDoseOutcomeEntity?,
+    val isDeactivation: Boolean,
+    val activityTime: Long
 )
 
 @Composable
@@ -89,7 +91,7 @@ fun HistoryScreen(
             HistoryFilter.valueOf(selectedFilterName)
         }.getOrDefault(HistoryFilter.ALL)
 
-    val historyItems = remember(
+    val activities = remember(
         medications,
         outcomes,
         selectedFilter
@@ -97,7 +99,7 @@ fun HistoryScreen(
         val medicationById =
             medications.associateBy { it.id }
 
-        val outcomeItems = outcomes
+        val doseActivities = outcomes
             .filter { outcome ->
                 selectedFilter.status == null ||
                         outcome.status == selectedFilter.status
@@ -105,26 +107,30 @@ fun HistoryScreen(
             .mapNotNull { outcome ->
                 medicationById[outcome.medicationId]
                     ?.let { medication ->
-                        HistoryItem(
+                        HistoryActivity(
                             medication = medication,
-                            outcome = outcome
+                            outcome = outcome,
+                            isDeactivation = false,
+                            activityTime = outcome.recordedAt
                         )
                     }
             }
 
-        val medicationsWithoutOutcomes =
+        val deactivationActivities =
             if (selectedFilter == HistoryFilter.ALL) {
                 medications
                     .filter { medication ->
-                        !medication.isActive &&
-                                outcomes.none {
-                                    it.medicationId == medication.id
-                                }
+                        medication.deactivatedAt != null ||
+                                !medication.isActive
                     }
                     .map { medication ->
-                        HistoryItem(
+                        HistoryActivity(
                             medication = medication,
-                            outcome = null
+                            outcome = null,
+                            isDeactivation = true,
+                            activityTime =
+                                medication.deactivatedAt
+                                    ?: medication.createdAt
                         )
                     }
             } else {
@@ -132,16 +138,11 @@ fun HistoryScreen(
             }
 
         (
-                outcomeItems + medicationsWithoutOutcomes
+                doseActivities + deactivationActivities
                 )
-            .sortedWith(
-                compareByDescending<HistoryItem> {
-                    it.outcome?.recordedAt
-                        ?: it.medication.createdAt
-                }.thenByDescending {
-                    it.outcome?.scheduledAt ?: 0L
-                }
-            )
+            .sortedByDescending {
+                it.activityTime
+            }
     }
 
     fun activateMedication(
@@ -170,10 +171,10 @@ fun HistoryScreen(
     }
 
     HistoryContent(
-        historyItems = historyItems,
+        activities = activities,
         selectedFilter = selectedFilter,
-        onFilterSelected = { filter ->
-            selectedFilterName = filter.name
+        onFilterSelected = {
+            selectedFilterName = it.name
         },
         onActivate = ::activateMedication,
         onBack = onBack
@@ -182,7 +183,7 @@ fun HistoryScreen(
 
 @Composable
 private fun HistoryContent(
-    historyItems: List<HistoryItem>,
+    activities: List<HistoryActivity>,
     selectedFilter: HistoryFilter,
     onFilterSelected: (HistoryFilter) -> Unit,
     onActivate: (MedicationEntity) -> Unit,
@@ -236,27 +237,35 @@ private fun HistoryContent(
                 }
             }
 
-            if (historyItems.isEmpty()) {
+            if (activities.isEmpty()) {
                 item {
-                    EmptyHistoryContent()
+                    Text(
+                        text = "No medication history found.",
+                        modifier = Modifier.padding(24.dp)
+                    )
                 }
             } else {
                 items(
-                    items = historyItems,
-                    key = { item ->
-                        val outcomeKey =
-                            item.outcome?.let {
-                                "${it.medicationId}_${it.scheduledAt}"
-                            }
-
-                        outcomeKey
-                            ?: "inactive_${item.medication.id}"
+                    items = activities,
+                    key = { activity ->
+                        if (activity.isDeactivation) {
+                            "deactivation_" +
+                                    activity.medication.id +
+                                    "_" +
+                                    activity.activityTime
+                        } else {
+                            "dose_" +
+                                    activity.medication.id +
+                                    "_" +
+                                    activity.outcome?.scheduledAt
+                        }
                     }
-                ) { item ->
+                ) { activity ->
+
                     HistoryCard(
-                        item = item,
+                        activity = activity,
                         onActivate = {
-                            onActivate(item.medication)
+                            onActivate(activity.medication)
                         }
                     )
                 }
@@ -266,33 +275,11 @@ private fun HistoryContent(
 }
 
 @Composable
-private fun EmptyHistoryContent() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = "No medication history found.",
-            style = MaterialTheme.typography.titleMedium
-        )
-
-        Text(
-            text = "Taken, missed and skipped doses will appear here.",
-            modifier = Modifier.padding(top = 8.dp)
-        )
-    }
-}
-
-@Composable
 private fun HistoryCard(
-    item: HistoryItem,
+    activity: HistoryActivity,
     onActivate: () -> Unit
 ) {
-    val medication = item.medication
-    val outcome = item.outcome
+    val medication = activity.medication
 
     Card(
         modifier = Modifier.fillMaxWidth()
@@ -310,37 +297,45 @@ private fun HistoryCard(
             Text("Dosage: ${medication.dosage}")
             Text("Schedule: ${medication.scheduleType}")
 
-            if (outcome == null) {
+            if (activity.isDeactivation) {
                 Text(
-                    text = "No dose activity recorded.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Text(
-                    text = "Scheduled: ${
-                        formatDoseTime(outcome.scheduledAt)
-                    }"
-                )
-
-                Text(
-                    text = "Status: ${
-                        formatStatus(outcome.status)
-                    }",
+                    text = "Activity: Medication deactivated",
                     fontWeight = FontWeight.SemiBold
                 )
 
                 Text(
-                    text = "Recorded: ${
-                        formatDoseTime(outcome.recordedAt)
+                    text = "Deactivated: ${
+                        formatDoseTime(activity.activityTime)
                     }"
                 )
-
-                outcome.dismissedAt?.let { dismissedAt ->
+            } else {
+                activity.outcome?.let { outcome ->
                     Text(
-                        text = "Dismissed: ${
-                            formatDoseTime(dismissedAt)
+                        text = "Scheduled: ${
+                            formatDoseTime(outcome.scheduledAt)
                         }"
                     )
+
+                    Text(
+                        text = "Status: ${
+                            formatStatus(outcome.status)
+                        }",
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Text(
+                        text = "Recorded: ${
+                            formatDoseTime(outcome.recordedAt)
+                        }"
+                    )
+
+                    outcome.dismissedAt?.let { dismissedAt ->
+                        Text(
+                            text = "Dismissed: ${
+                                formatDoseTime(dismissedAt)
+                            }"
+                        )
+                    }
                 }
             }
 
@@ -353,9 +348,7 @@ private fun HistoryCard(
 
                 OutlinedButton(
                     onClick = onActivate,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Activate medication")
                 }
@@ -375,22 +368,17 @@ private fun HistoryScreenPreview() {
         scheduleType = "Daily",
         scheduleValue = "Every day at 09:00",
         isActive = false,
-        photoPath = null
-    )
-
-    val outcome = MedicationDoseOutcomeEntity(
-        medicationId = 1L,
-        scheduledAt = System.currentTimeMillis(),
-        status = DoseStatus.TAKEN,
-        recordedAt = System.currentTimeMillis()
+        deactivatedAt = System.currentTimeMillis()
     )
 
     MedMinderTheme {
         HistoryContent(
-            historyItems = listOf(
-                HistoryItem(
+            activities = listOf(
+                HistoryActivity(
                     medication = medication,
-                    outcome = outcome
+                    outcome = null,
+                    isDeactivation = true,
+                    activityTime = System.currentTimeMillis()
                 )
             ),
             selectedFilter = HistoryFilter.ALL,

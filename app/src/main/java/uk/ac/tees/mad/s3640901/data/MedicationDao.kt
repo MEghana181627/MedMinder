@@ -66,18 +66,21 @@ interface MedicationDao {
     @Query(
         """
         UPDATE medications
-        SET isActive = 0
+        SET isActive = 0,
+            deactivatedAt = :deactivatedAt
         WHERE id = :medicationId
         """
     )
     suspend fun deactivateMedication(
-        medicationId: Long
+        medicationId: Long,
+        deactivatedAt: Long
     )
 
     @Query(
         """
         UPDATE medications
-        SET isActive = 1
+        SET isActive = 1,
+            deactivatedAt = NULL
         WHERE id = :medicationId
         """
     )
@@ -91,7 +94,8 @@ interface MedicationDao {
         ORDER BY recordedAt DESC
         """
     )
-    fun observeDoseOutcomes(): Flow<List<MedicationDoseOutcomeEntity>>
+    fun observeDoseOutcomes():
+            Flow<List<MedicationDoseOutcomeEntity>>
 
     @Query(
         """

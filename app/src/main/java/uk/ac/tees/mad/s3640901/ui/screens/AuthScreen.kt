@@ -1,7 +1,6 @@
 package uk.ac.tees.mad.s3640901.ui.screens
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,6 +10,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -58,18 +59,23 @@ fun AuthScreen(
         Text(
             text = "MedMinder",
             style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
         )
 
         Text(
             text = "Secure Access",
             style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(top = 12.dp)
+            modifier = Modifier.padding(top = 12.dp),
+            textAlign = TextAlign.Center
         )
 
         Text(
             text = "Authenticate to view your medication information.",
-            modifier = Modifier.padding(top = 12.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
+            textAlign = TextAlign.Center
         )
 
         Button(
@@ -83,7 +89,8 @@ fun AuthScreen(
                     activity = activity,
                     onSuccess = {
                         if (
-                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            Build.VERSION.SDK_INT >=
+                            Build.VERSION_CODES.TIRAMISU &&
                             ContextCompat.checkSelfPermission(
                                 context,
                                 Manifest.permission.POST_NOTIFICATIONS
@@ -110,7 +117,8 @@ fun AuthScreen(
             Text(
                 text = message,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 16.dp)
+                modifier = Modifier.padding(top = 16.dp),
+                textAlign = TextAlign.Center
             )
         }
     }
@@ -123,11 +131,12 @@ private fun showBiometricPrompt(
 ) {
     val executor = ContextCompat.getMainExecutor(activity)
 
-    val promptBuilder = BiometricPrompt.PromptInfo.Builder()
-        .setTitle("Unlock MedMinder")
-        .setSubtitle(
-            "Authenticate to view your medication information"
-        )
+    val promptBuilder =
+        BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock MedMinder")
+            .setSubtitle(
+                "Authenticate to view your medication information"
+            )
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         promptBuilder.setAllowedAuthenticators(
@@ -168,7 +177,9 @@ private fun showBiometricPrompt(
         }
     )
 
-    biometricPrompt.authenticate(promptBuilder.build())
+    biometricPrompt.authenticate(
+        promptBuilder.build()
+    )
 }
 
 @Preview(
@@ -176,7 +187,7 @@ private fun showBiometricPrompt(
     showSystemUi = true
 )
 @Composable
-fun AuthScreenPreview() {
+private fun AuthScreenPreview() {
     MedMinderTheme {
         AuthScreen(
             onAuthenticated = {}
