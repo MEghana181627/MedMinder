@@ -29,9 +29,12 @@ interface MedicationDao {
     fun observeAllMedications(): Flow<List<MedicationEntity>>
 
     @Query(
-        "SELECT * FROM medications WHERE id = :medicationId LIMIT 1"
+        """
+        SELECT * FROM medications
+        WHERE id = :medicationId
+        LIMIT 1
+        """
     )
-
     suspend fun getMedicationById(
         medicationId: Long
     ): MedicationEntity?
@@ -73,8 +76,19 @@ interface MedicationDao {
 
     @Query(
         """
+        UPDATE medications
+        SET isActive = 1
+        WHERE id = :medicationId
+        """
+    )
+    suspend fun activateMedication(
+        medicationId: Long
+    )
+
+    @Query(
+        """
         SELECT * FROM medication_dose_outcomes
-        ORDER BY scheduledAt DESC
+        ORDER BY recordedAt DESC
         """
     )
     fun observeDoseOutcomes(): Flow<List<MedicationDoseOutcomeEntity>>

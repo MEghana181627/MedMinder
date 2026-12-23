@@ -9,16 +9,15 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import uk.ac.tees.mad.s3640901.data.MedMinderDatabase
 
-/**
- * Restores medication alarms after the device restarts.
- */
 class MedicationBootReceiver : BroadcastReceiver() {
 
     override fun onReceive(
         context: Context,
         intent: Intent
     ) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) {
+        if (
+            intent.action != Intent.ACTION_BOOT_COMPLETED
+        ) {
             return
         }
 
@@ -33,9 +32,12 @@ class MedicationBootReceiver : BroadcastReceiver() {
                     .getInstance(appContext)
                     .medicationDao()
 
+                val activeMedications =
+                    dao.getActiveMedications()
+
                 MedicationReminderScheduler.rescheduleAll(
                     context = appContext,
-                    medications = dao.getActiveMedications()
+                    medications = activeMedications
                 )
             } finally {
                 pendingResult.finish()

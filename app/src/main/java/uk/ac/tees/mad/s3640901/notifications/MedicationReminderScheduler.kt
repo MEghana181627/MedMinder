@@ -9,8 +9,11 @@ import uk.ac.tees.mad.s3640901.data.MedicationEntity
 
 object MedicationReminderScheduler {
 
-    const val ACTION_DOSE_REMINDER =
-        "uk.ac.tees.mad.s3640901.action.DOSE_REMINDER"
+    const val ACTION_EARLY_REMINDER =
+        "uk.ac.tees.mad.s3640901.action.EARLY_REMINDER"
+
+    const val ACTION_DOSE_DUE =
+        "uk.ac.tees.mad.s3640901.action.DOSE_DUE"
 
     const val ACTION_MISSED_CHECK =
         "uk.ac.tees.mad.s3640901.action.MISSED_CHECK"
@@ -86,7 +89,8 @@ object MedicationReminderScheduler {
             ) ?: return
 
         listOf(
-            ACTION_DOSE_REMINDER,
+            ACTION_EARLY_REMINDER,
+            ACTION_DOSE_DUE,
             ACTION_MISSED_CHECK
         ).forEach { action ->
             alarmManager.cancel(
@@ -103,7 +107,6 @@ object MedicationReminderScheduler {
     fun cancelForMedication(
         context: Context,
         medication: MedicationEntity,
-        @Suppress("UNUSED_PARAMETER")
         scheduledAt: Long
     ) {
         cancelAllForMedication(
@@ -118,18 +121,31 @@ object MedicationReminderScheduler {
         scheduledAt: Long,
         nowMillis: Long
     ) {
-        val reminderTime =
+        val earlyReminderTime =
             scheduledAt - ONE_HOUR_MILLIS
 
-        if (reminderTime > nowMillis) {
+        if (earlyReminderTime > nowMillis) {
             scheduleAlarm(
                 context = context,
-                triggerAtMillis = reminderTime,
+                triggerAtMillis = earlyReminderTime,
                 pendingIntent = createPendingIntent(
                     context = context,
                     medication = medication,
                     scheduledAt = scheduledAt,
-                    action = ACTION_DOSE_REMINDER
+                    action = ACTION_EARLY_REMINDER
+                )
+            )
+        }
+
+        if (scheduledAt > nowMillis) {
+            scheduleAlarm(
+                context = context,
+                triggerAtMillis = scheduledAt,
+                pendingIntent = createPendingIntent(
+                    context = context,
+                    medication = medication,
+                    scheduledAt = scheduledAt,
+                    action = ACTION_DOSE_DUE
                 )
             )
         }
@@ -161,18 +177,38 @@ object MedicationReminderScheduler {
                 AlarmManager::class.java
             ) ?: return
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
-                pendingIntent
-            )
-        } else {
-            alarmManager.set(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
-                pendingIntent
-            )
+        val canUseExactAlarm =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                alarmManager.canScheduleExactAlarms()
+            } else {
+                true
+            }
+
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                    canUseExactAlarm -> {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAtMillis,
+                    pendingIntent
+                )
+            }
+
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M -> {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAtMillis,
+                    pendingIntent
+                )
+            }
+
+            else -> {
+                alarmManager.set(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAtMillis,
+                    pendingIntent
+                )
+            }
         }
     }
 
@@ -221,6 +257,7 @@ object MedicationReminderScheduler {
         action: String
     ): Int {
         return "${medicationId}_$action"
-            .hashCode() and 0xFFFF
+            .hashCode()
+            .and(0xFFFF)
     }
 }

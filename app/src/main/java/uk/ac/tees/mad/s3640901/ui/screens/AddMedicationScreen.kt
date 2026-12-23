@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -57,6 +58,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +70,7 @@ import uk.ac.tees.mad.s3640901.api.MedicineSuggestion
 import uk.ac.tees.mad.s3640901.data.MedicationDao
 import uk.ac.tees.mad.s3640901.data.MedicationEntity
 import uk.ac.tees.mad.s3640901.notifications.MedicationReminderScheduler
+import uk.ac.tees.mad.s3640901.ui.theme.MedMinderTheme
 import java.io.File
 import java.util.Calendar
 
@@ -83,17 +86,13 @@ private enum class ScheduleType(
 @Composable
 fun AddMedicationScreen(
     medicationDao: MedicationDao,
+    medicineRepository: MedicineRepository,
     medication: MedicationEntity?,
     onBack: () -> Unit,
     onSaved: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-
-    val medicineRepository = remember {
-        MedicineRepository()
-    }
-
     val isEditing = medication != null
 
     var name by rememberSaveable(medication?.id) {
@@ -108,15 +107,31 @@ fun AddMedicationScreen(
         mutableStateOf(medication?.instructions.orEmpty())
     }
 
+    var scheduleType by rememberSaveable(medication?.id) {
+        mutableStateOf(
+            scheduleTypeFromString(
+                medication?.scheduleType
+            )
+        )
+    }
+
+    var scheduleMenuExpanded by remember {
+        mutableStateOf(false)
+    }
+
     var selectedTime by rememberSaveable(medication?.id) {
         mutableStateOf(
-            extractTime(medication?.scheduleValue.orEmpty())
+            extractTime(
+                medication?.scheduleValue.orEmpty()
+            )
         )
     }
 
     var selectedDate by rememberSaveable(medication?.id) {
         mutableStateOf(
-            extractDate(medication?.scheduleValue.orEmpty())
+            extractDate(
+                medication?.scheduleValue.orEmpty()
+            )
         )
     }
 
@@ -136,28 +151,32 @@ fun AddMedicationScreen(
         )
     }
 
-    var scheduleType by rememberSaveable(medication?.id) {
-        mutableStateOf(
-            scheduleTypeFromString(
-                medication?.scheduleType
-            )
-        )
-    }
-
-    var scheduleMenuExpanded by remember {
-        mutableStateOf(false)
-    }
-
     var photoPath by rememberSaveable(medication?.id) {
         mutableStateOf(medication?.photoPath)
     }
 
-    var errorMessage by rememberSaveable {
-        mutableStateOf("")
+    var selectedMedicineName by rememberSaveable(
+        medication?.id
+    ) {
+        mutableStateOf(
+            medication?.genericName.orEmpty()
+        )
     }
 
-    var isSaving by rememberSaveable {
-        mutableStateOf(false)
+    var selectedSuggestionName by rememberSaveable(
+        medication?.id
+    ) {
+        mutableStateOf(
+            medication?.genericName
+                ?.takeIf { it.isNotBlank() }
+                ?: medication?.name.orEmpty()
+        )
+    }
+
+    var suggestions by remember {
+        mutableStateOf<List<MedicineSuggestion>>(
+            emptyList()
+        )
     }
 
     var isSearching by remember {
@@ -168,16 +187,12 @@ fun AddMedicationScreen(
         mutableStateOf("")
     }
 
-    var suggestions by remember {
-        mutableStateOf<List<MedicineSuggestion>>(
-            emptyList()
-        )
+    var errorMessage by rememberSaveable {
+        mutableStateOf("")
     }
 
-    var selectedMedicineName by rememberSaveable {
-        mutableStateOf(
-            medication?.genericName.orEmpty()
-        )
+    var isSaving by rememberSaveable {
+        mutableStateOf(false)
     }
 
     var cameraInProgress by rememberSaveable {
@@ -195,6 +210,8 @@ fun AddMedicationScreen(
                 errorMessage = "Camera capture was cancelled."
             } else {
                 scope.launch {
+                    val oldPhotoPath = photoPath
+
                     val savedPath = withContext(Dispatchers.IO) {
                         saveMedicinePhoto(
                             context = context,
@@ -208,6 +225,15 @@ fun AddMedicationScreen(
                     } else {
                         photoPath = savedPath
                         errorMessage = ""
+
+                        if (
+                            !oldPhotoPath.isNullOrBlank() &&
+                            oldPhotoPath != savedPath
+                        ) {
+                            withContext(Dispatchers.IO) {
+                                File(oldPhotoPath).delete()
+                            }
+                        }
                     }
                 }
             }
@@ -256,8 +282,24 @@ fun AddMedicationScreen(
         }
     }
 
-    LaunchedEffect(name) {
+    LaunchedEffect(
+        name,
+        selectedSuggestionName
+    ) {
         val prefix = name.trim()
+
+        if (
+            selectedSuggestionName.isNotBlank() &&
+            prefix.equals(
+                selectedSuggestionName.trim(),
+                ignoreCase = true
+            )
+        ) {
+            suggestions = emptyList()
+            suggestionMessage = ""
+            isSearching = false
+            return@LaunchedEffect
+        }
 
         suggestions = emptyList()
         suggestionMessage = ""
@@ -271,25 +313,26 @@ fun AddMedicationScreen(
 
         isSearching = true
 
-        medicineRepository
-            .suggestMedicine(prefix)
-            .onSuccess { result ->
-                suggestions = result
+        try {
+            medicineRepository
+                .suggestMedicine(prefix)
+                .onSuccess { result ->
+                    suggestions = result
 
-                if (result.isEmpty()) {
-                    suggestionMessage =
-                        "No matching medicine found. " +
-                                "You can enter the name manually."
+                    if (result.isEmpty()) {
+                        suggestionMessage =
+                            "No matching medicine found. " +
+                                    "You can enter the name manually."
+                    }
                 }
-            }
-            .onFailure {
-                suggestions = emptyList()
-                suggestionMessage =
-                    "Unable to connect to OpenFDA. " +
-                            "Check your internet connection."
-            }
-
-        isSearching = false
+                .onFailure {
+                    suggestions = emptyList()
+                    suggestionMessage =
+                        "Unable to connect to OpenFDA."
+                }
+        } finally {
+            isSearching = false
+        }
     }
 
     fun showTimePicker() {
@@ -300,6 +343,7 @@ fun AddMedicationScreen(
             { _, hour, minute ->
                 selectedTime =
                     "%02d:%02d".format(hour, minute)
+
                 errorMessage = ""
             },
             now.get(Calendar.HOUR_OF_DAY),
@@ -320,6 +364,7 @@ fun AddMedicationScreen(
                         month + 1,
                         day
                     )
+
                 errorMessage = ""
             },
             now.get(Calendar.YEAR),
@@ -349,7 +394,9 @@ fun AddMedicationScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(horizontal = 20.dp)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(
+                    rememberScrollState()
+                ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Spacer(
@@ -358,8 +405,18 @@ fun AddMedicationScreen(
 
             OutlinedTextField(
                 value = name,
-                onValueChange = {
-                    name = it
+                onValueChange = { newValue ->
+                    name = newValue
+
+                    if (
+                        !newValue.equals(
+                            selectedSuggestionName,
+                            ignoreCase = true
+                        )
+                    ) {
+                        selectedSuggestionName = ""
+                    }
+
                     errorMessage = ""
                 },
                 label = {
@@ -387,11 +444,16 @@ fun AddMedicationScreen(
                 MedicineSuggestionCard(
                     suggestion = suggestion,
                     onSelected = {
-                        name = suggestion.name
+                        selectedSuggestionName =
+                            suggestion.name
+
                         selectedMedicineName =
                             suggestion.name
+
+                        name = suggestion.name
                         suggestions = emptyList()
                         suggestionMessage = ""
+                        isSearching = false
                     }
                 )
             }
@@ -428,9 +490,7 @@ fun AddMedicationScreen(
             )
 
             OutlinedButton(
-                onClick = {
-                    openCamera()
-                },
+                onClick = ::openCamera,
                 enabled = !isSaving && !cameraInProgress,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -458,8 +518,7 @@ fun AddMedicationScreen(
                 if (bitmap != null) {
                     Image(
                         bitmap = bitmap,
-                        contentDescription =
-                            "Medicine photo",
+                        contentDescription = "Medicine photo",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -542,6 +601,7 @@ fun AddMedicationScreen(
                         "Sat",
                         "Sun"
                     ).forEach { day ->
+
                         FilterChip(
                             selected = day in selectedDays,
                             onClick = {
@@ -568,6 +628,7 @@ fun AddMedicationScreen(
                             it.filter { character ->
                                 character.isDigit()
                             }
+
                         errorMessage = ""
                     },
                     label = {
@@ -583,9 +644,7 @@ fun AddMedicationScreen(
 
             if (scheduleType == ScheduleType.ONE_TIME) {
                 OutlinedButton(
-                    onClick = {
-                        showDatePicker()
-                    },
+                    onClick = ::showDatePicker,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -599,9 +658,7 @@ fun AddMedicationScreen(
             }
 
             OutlinedButton(
-                onClick = {
-                    showTimePicker()
-                },
+                onClick = ::showTimePicker,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -663,7 +720,7 @@ fun AddMedicationScreen(
                                 selectedTime = selectedTime
                             )
 
-                        val updatedMedication =
+                        val savedEntity =
                             MedicationEntity(
                                 id = medication?.id ?: 0L,
                                 name = name.trim(),
@@ -688,25 +745,25 @@ fun AddMedicationScreen(
 
                         scope.launch {
                             try {
-                                val savedMedication =
+                                val storedMedication =
                                     withContext(Dispatchers.IO) {
                                         if (medication == null) {
                                             val newId =
                                                 medicationDao
                                                     .insertMedication(
-                                                        updatedMedication
+                                                        savedEntity
                                                     )
 
-                                            updatedMedication.copy(
+                                            savedEntity.copy(
                                                 id = newId
                                             )
                                         } else {
                                             medicationDao
                                                 .updateMedication(
-                                                    updatedMedication
+                                                    savedEntity
                                                 )
 
-                                            updatedMedication
+                                            savedEntity
                                         }
                                     }
 
@@ -721,11 +778,11 @@ fun AddMedicationScreen(
                                 MedicationReminderScheduler
                                     .scheduleForMedication(
                                         context = context,
-                                        medication = savedMedication
+                                        medication = storedMedication
                                     )
 
                                 onSaved()
-                            } catch (exception: Exception) {
+                            } catch (_: Exception) {
                                 errorMessage =
                                     "Medication could not be saved."
                             } finally {
@@ -761,16 +818,14 @@ private fun MedicineSuggestionCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor =
-                MaterialTheme.colorScheme.surfaceVariant
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(12.dp),
-            horizontalArrangement =
-                Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -801,12 +856,12 @@ private fun saveMedicinePhoto(
             directory.mkdirs()
         }
 
-        val photoFile = File(
+        val file = File(
             directory,
             "medicine_${System.currentTimeMillis()}.jpg"
         )
 
-        photoFile.outputStream().use { outputStream ->
+        file.outputStream().use { outputStream ->
             bitmap.compress(
                 Bitmap.CompressFormat.JPEG,
                 92,
@@ -814,7 +869,7 @@ private fun saveMedicinePhoto(
             )
         }
 
-        photoFile.absolutePath
+        file.absolutePath
     }.getOrNull()
 }
 
@@ -877,7 +932,7 @@ private fun buildScheduleValue(
         }
 
         ScheduleType.WEEKLY -> {
-            val orderedDays = listOf(
+            val days = listOf(
                 "Mon",
                 "Tue",
                 "Wed",
@@ -886,8 +941,6 @@ private fun buildScheduleValue(
                 "Sat",
                 "Sun"
             )
-
-            val days = orderedDays
                 .filter { it in selectedDays }
                 .joinToString(", ")
 
@@ -916,32 +969,44 @@ private fun scheduleTypeFromString(
     }
 }
 
-private fun extractTime(value: String): String {
-    val match = Regex(
+private fun extractTime(
+    value: String
+): String {
+    return Regex(
         """(\d{1,2}):(\d{2})"""
-    ).find(value)
-
-    return match?.value.orEmpty()
+    )
+        .find(value)
+        ?.value
+        .orEmpty()
 }
 
-private fun extractDate(value: String): String {
-    val match = Regex(
+private fun extractDate(
+    value: String
+): String {
+    return Regex(
         """\d{4}-\d{2}-\d{2}"""
-    ).find(value)
-
-    return match?.value.orEmpty()
+    )
+        .find(value)
+        ?.value
+        .orEmpty()
 }
 
-private fun extractMonthlyDay(value: String): String {
-    val match = Regex(
+private fun extractMonthlyDay(
+    value: String
+): String {
+    return Regex(
         """(?i)day\s+(\d{1,2})"""
-    ).find(value)
-
-    return match?.groupValues?.getOrNull(1).orEmpty()
+    )
+        .find(value)
+        ?.groupValues
+        ?.getOrNull(1)
+        .orEmpty()
 }
 
-private fun extractDays(value: String): Set<String> {
-    val validDays = setOf(
+private fun extractDays(
+    value: String
+): Set<String> {
+    val days = listOf(
         "Mon",
         "Tue",
         "Wed",
@@ -951,10 +1016,97 @@ private fun extractDays(value: String): Set<String> {
         "Sun"
     )
 
-    return validDays.filterTo(mutableSetOf()) { day ->
+    return days.filterTo(mutableSetOf()) { day ->
         value.contains(
             day,
             ignoreCase = true
         )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    showSystemUi = true
+)
+@Composable
+private fun AddMedicationScreenPreview() {
+    MedMinderTheme {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text("Add Medication")
+                    }
+                )
+            }
+        ) { paddingValues ->
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(20.dp)
+                    .verticalScroll(
+                        rememberScrollState()
+                    ),
+                verticalArrangement =
+                    Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = "Paracetamol",
+                    onValueChange = {},
+                    label = {
+                        Text("Medication name")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = "500 mg",
+                    onValueChange = {},
+                    label = {
+                        Text("Dosage")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = "Take after food",
+                    onValueChange = {},
+                    label = {
+                        Text("Instructions")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedButton(
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Take medicine photo")
+                }
+
+                OutlinedButton(
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Schedule type: Daily")
+                }
+
+                OutlinedButton(
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Dose time: 09:00")
+                }
+
+                Button(
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Save Medication")
+                }
+            }
+        }
     }
 }

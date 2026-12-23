@@ -24,15 +24,17 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             SupervisorJob() + Dispatchers.IO
         ).launch {
             try {
-                val medicationId = intent.getLongExtra(
-                    MedicationReminderScheduler.EXTRA_MEDICATION_ID,
-                    0L
-                )
+                val medicationId =
+                    intent.getLongExtra(
+                        MedicationReminderScheduler.EXTRA_MEDICATION_ID,
+                        0L
+                    )
 
-                val scheduledAt = intent.getLongExtra(
-                    MedicationReminderScheduler.EXTRA_SCHEDULED_AT,
-                    0L
-                )
+                val scheduledAt =
+                    intent.getLongExtra(
+                        MedicationReminderScheduler.EXTRA_SCHEDULED_AT,
+                        0L
+                    )
 
                 if (
                     medicationId == 0L ||
@@ -45,12 +47,14 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                     .getInstance(appContext)
                     .medicationDao()
 
-                val medication = dao
-                    .getActiveMedications()
-                    .firstOrNull { it.id == medicationId }
-                    ?: return@launch
+                val medication =
+                    dao.getMedicationById(medicationId)
+                        ?: return@launch
 
-                // Ignore stale alarms for doses before medication creation.
+                if (!medication.isActive) {
+                    return@launch
+                }
+
                 if (scheduledAt < medication.createdAt) {
                     MedicationReminderScheduler.scheduleForMedication(
                         context = appContext,
@@ -68,16 +72,31 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
                 when (intent.action) {
 
-                    MedicationReminderScheduler.ACTION_DOSE_REMINDER -> {
+                    MedicationReminderScheduler.ACTION_EARLY_REMINDER -> {
                         if (existingOutcome == null) {
-                            MedicationNotification.showDoseReminder(
+                            MedicationNotification.showEarlyReminder(
                                 context = appContext,
                                 medicationName = medication.name,
                                 scheduledAt = scheduledAt,
                                 notificationId = notificationId(
                                     medicationId = medicationId,
                                     scheduledAt = scheduledAt,
-                                    type = "reminder"
+                                    type = "early"
+                                )
+                            )
+                        }
+                    }
+
+                    MedicationReminderScheduler.ACTION_DOSE_DUE -> {
+                        if (existingOutcome == null) {
+                            MedicationNotification.showDoseDueNow(
+                                context = appContext,
+                                medicationName = medication.name,
+                                scheduledAt = scheduledAt,
+                                notificationId = notificationId(
+                                    medicationId = medicationId,
+                                    scheduledAt = scheduledAt,
+                                    type = "due"
                                 )
                             )
                         }
@@ -125,6 +144,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         scheduledAt: Long,
         type: String
     ): Int {
-        return "${medicationId}_${scheduledAt}_$type".hashCode()
+        return "${medicationId}_${scheduledAt}_$type"
+            .hashCode()
     }
 }

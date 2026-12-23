@@ -2,6 +2,7 @@ package uk.ac.tees.mad.s3640901.ui.components
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
@@ -24,12 +25,15 @@ fun MedicationStatusButtons(
         modifier = modifier.horizontalScroll(
             rememberScrollState()
         ),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Button(
             onClick = {
                 onStatusSelected(DoseStatus.TAKEN)
-            }
+            },
+            contentPadding = PaddingValues(
+                horizontal = 12.dp
+            )
         ) {
             Text("Taken")
         }
@@ -39,7 +43,11 @@ fun MedicationStatusButtons(
                 onStatusSelected(DoseStatus.SKIPPED)
             },
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.tertiary
+                containerColor =
+                    MaterialTheme.colorScheme.tertiary
+            ),
+            contentPadding = PaddingValues(
+                horizontal = 12.dp
             )
         ) {
             Text("Skipped")
@@ -50,7 +58,11 @@ fun MedicationStatusButtons(
                 onStatusSelected(DoseStatus.MISSED)
             },
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.error
+                containerColor =
+                    MaterialTheme.colorScheme.error
+            ),
+            contentPadding = PaddingValues(
+                horizontal = 12.dp
             )
         ) {
             Text("Missed")
@@ -58,12 +70,9 @@ fun MedicationStatusButtons(
     }
 }
 
-@Preview(
-    showBackground = true,
-    showSystemUi = true
-)
+@Preview(showBackground = true)
 @Composable
-fun MedicationStatusButtonsPreview() {
+private fun MedicationStatusButtonsPreview() {
     MedMinderTheme {
         MedicationStatusButtons(
             onStatusSelected = {}

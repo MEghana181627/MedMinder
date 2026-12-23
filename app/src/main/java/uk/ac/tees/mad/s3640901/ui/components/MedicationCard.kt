@@ -2,16 +2,15 @@ package uk.ac.tees.mad.s3640901.ui.components
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,11 +32,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uk.ac.tees.mad.s3640901.data.DoseStatus
 import uk.ac.tees.mad.s3640901.data.MedicationDoseOutcomeEntity
 import uk.ac.tees.mad.s3640901.data.MedicationEntity
+import uk.ac.tees.mad.s3640901.ui.theme.MedMinderTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -57,46 +58,52 @@ fun MedicationDoseCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
+        ),
+        shape = RoundedCornerShape(14.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Top
             ) {
                 MedicationThumbnail(
                     photoPath = medication.photoPath,
                     modifier = Modifier
-                        .width(72.dp)
-                        .height(72.dp)
+                        .width(58.dp)
+                        .height(58.dp)
                 )
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
                         text = medication.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2
                     )
 
                     Text("Dosage: ${medication.dosage}")
 
-                    if (medication.instructions.isNotBlank()) {
-                        Text("Instructions: ${medication.instructions}")
-                    }
-
-                    Text("Schedule: ${medication.scheduleType}")
-                    Text(medication.scheduleValue)
+                    Text(
+                        text = "Schedule: ${medication.scheduleType}"
+                    )
 
                     Text(
-                        "Next dose: ${formatDoseTime(scheduledAt)}"
+                        text = medication.scheduleValue,
+                        maxLines = 2
+                    )
+
+                    Text(
+                        text = "Next: ${formatDoseTime(scheduledAt)}",
+                        fontWeight = FontWeight.SemiBold
                     )
 
                     Text(
@@ -113,43 +120,10 @@ fun MedicationDoseCard(
                 )
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = {
-                        onStatusSelected(DoseStatus.TAKEN)
-                    }
-                ) {
-                    Text("Taken")
-                }
-
-                Button(
-                    onClick = {
-                        onStatusSelected(DoseStatus.SKIPPED)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.tertiary
-                    )
-                ) {
-                    Text("Skipped")
-                }
-
-                Button(
-                    onClick = {
-                        onStatusSelected(DoseStatus.MISSED)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Text("Missed")
-                }
-            }
+            MedicationStatusButtons(
+                onStatusSelected = onStatusSelected,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -168,31 +142,35 @@ fun MissedMedicationCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer
-        )
+        ),
+        shape = RoundedCornerShape(14.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Top
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
                         text = medication.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2
                     )
 
                     Text("Dosage: ${medication.dosage}")
 
                     Text(
-                        "Scheduled: ${
+                        text = "Scheduled: ${
                             formatDoseTime(outcome.scheduledAt)
                         }"
                     )
@@ -213,7 +191,10 @@ fun MissedMedicationCard(
 
             OutlinedButton(
                 onClick = onDismiss,
-                modifier = Modifier.padding(top = 10.dp)
+                modifier = Modifier.height(36.dp),
+                contentPadding = PaddingValues(
+                    horizontal = 14.dp
+                )
             ) {
                 Text("Dismiss")
             }
@@ -237,7 +218,14 @@ private fun MedicationActionMenu(
             onClick = {
                 expanded = true
             },
-            contentPadding = ButtonDefaults.ContentPadding
+            modifier = Modifier
+                .width(42.dp)
+                .height(38.dp),
+            contentPadding = PaddingValues(0.dp),
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary
+            )
         ) {
             Text(
                 text = "⋮",
@@ -302,9 +290,7 @@ private fun MedicationThumbnail(
     val bitmap = remember(photoPath) {
         photoPath
             ?.takeIf { it.isNotBlank() }
-            ?.let {
-                BitmapFactory.decodeFile(it)
-            }
+            ?.let { BitmapFactory.decodeFile(it) }
             ?.asImageBitmap()
     }
 
@@ -314,13 +300,13 @@ private fun MedicationThumbnail(
             contentDescription = "Medication photo",
             contentScale = ContentScale.Crop,
             modifier = modifier.clip(
-                RoundedCornerShape(10.dp)
+                RoundedCornerShape(8.dp)
             )
         )
     } else {
         Card(
             modifier = modifier,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(8.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant
             )
@@ -331,25 +317,92 @@ private fun MedicationThumbnail(
             ) {
                 Text(
                     text = "No photo",
-                    modifier = Modifier.padding(8.dp)
+                    modifier = Modifier.padding(5.dp),
+                    style = MaterialTheme.typography.labelSmall
                 )
             }
         }
     }
 }
 
-fun formatDoseTime(timeMillis: Long): String {
+fun formatDoseTime(
+    timeMillis: Long
+): String {
     return SimpleDateFormat(
         "EEE, dd MMM yyyy HH:mm",
         Locale.getDefault()
     ).format(Date(timeMillis))
 }
 
-fun formatStatus(status: String?): String {
+fun formatStatus(
+    status: String?
+): String {
     return status
         ?.lowercase(Locale.getDefault())
         ?.replaceFirstChar {
             it.titlecase(Locale.getDefault())
         }
         ?: "Pending"
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MedicationDoseCardPreview() {
+    val medication = MedicationEntity(
+        id = 1L,
+        name = "Paracetamol",
+        dosage = "500 mg",
+        instructions = "Take after food",
+        scheduleType = "Daily",
+        scheduleValue = "Every day at 09:00",
+        isActive = true,
+        photoPath = null
+    )
+
+    MedMinderTheme {
+        MedicationDoseCard(
+            medication = medication,
+            scheduledAt = System.currentTimeMillis(),
+            currentStatus = DoseStatus.TAKEN,
+            onStatusSelected = {},
+            onEdit = {},
+            onDeactivate = {},
+            onDelete = {},
+            onShare = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MissedMedicationCardPreview() {
+    val medication = MedicationEntity(
+        id = 1L,
+        name = "Paracetamol",
+        dosage = "500 mg",
+        instructions = "Take after food",
+        scheduleType = "Daily",
+        scheduleValue = "Every day at 09:00",
+        isActive = true,
+        photoPath = null
+    )
+
+    val outcome = MedicationDoseOutcomeEntity(
+        medicationId = 1L,
+        scheduledAt = System.currentTimeMillis(),
+        status = DoseStatus.MISSED,
+        recordedAt = System.currentTimeMillis()
+    )
+
+    MedMinderTheme {
+        MissedMedicationCard(
+            medication = medication,
+            outcome = outcome,
+            onDismiss = {},
+            onEdit = {},
+            onDeactivate = {},
+            onDelete = {},
+            onShare = {}
+        )
+    }
 }

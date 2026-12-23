@@ -43,8 +43,9 @@ android {
 }
 
 dependencies {
-    val composeBom =
-        platform(libs.androidx.compose.bom)
+    val composeBom = platform(
+        libs.androidx.compose.bom
+    )
 
     implementation(composeBom)
     androidTestImplementation(composeBom)
@@ -69,7 +70,11 @@ dependencies {
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-    add("kapt", libs.androidx.room.compiler)
+
+    add(
+        "kapt",
+        libs.androidx.room.compiler
+    )
 
     implementation(libs.retrofit)
     implementation(libs.retrofit.gson)
@@ -78,11 +83,15 @@ dependencies {
 
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso)
+
     androidTestImplementation(
         libs.androidx.compose.ui.test.junit4
     )
 
-    debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(
+        libs.androidx.compose.ui.tooling
+    )
+
     debugImplementation(
         libs.androidx.compose.ui.test.manifest
     )

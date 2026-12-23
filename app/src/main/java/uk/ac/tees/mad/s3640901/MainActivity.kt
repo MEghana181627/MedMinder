@@ -18,7 +18,9 @@ import uk.ac.tees.mad.s3640901.ui.theme.MedMinderTheme
 
 class MainActivity : FragmentActivity() {
 
-    override fun onCreate(savedInstanceState: Bundle?) {
+    override fun onCreate(
+        savedInstanceState: Bundle?
+    ) {
         super.onCreate(savedInstanceState)
 
         setContent {
@@ -45,11 +47,15 @@ private fun MedMinderApp() {
         MedicineRepository()
     }
 
-    LaunchedEffect(context, medicationDao) {
+    LaunchedEffect(
+        context,
+        medicationDao
+    ) {
         MedicationNotification.createChannel(context)
 
         withContext(Dispatchers.IO) {
-            val medications = medicationDao.getActiveMedications()
+            val medications =
+                medicationDao.getActiveMedications()
 
             MedicationOverdueProcessor.process(
                 context = context,

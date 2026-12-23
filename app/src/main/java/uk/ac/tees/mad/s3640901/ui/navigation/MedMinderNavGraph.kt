@@ -33,13 +33,16 @@ import uk.ac.tees.mad.s3640901.ui.screens.DashboardScreen
 import uk.ac.tees.mad.s3640901.ui.screens.HistoryScreen
 
 private object Routes {
+
     const val AUTH = "auth"
     const val DASHBOARD = "dashboard"
     const val ADD = "add"
     const val HISTORY = "history"
     const val EDIT = "edit/{medicationId}"
 
-    fun editMedication(id: Long): String {
+    fun editMedication(
+        id: Long
+    ): String {
         return "edit/$id"
     }
 }
@@ -47,7 +50,6 @@ private object Routes {
 @Composable
 fun MedMinderNavGraph(
     medicationDao: MedicationDao,
-    @Suppress("UNUSED_PARAMETER")
     medicineRepository: MedicineRepository,
     navController: NavHostController = rememberNavController()
 ) {
@@ -58,7 +60,9 @@ fun MedMinderNavGraph(
         composable(Routes.AUTH) {
             AuthScreen(
                 onAuthenticated = {
-                    navController.navigate(Routes.DASHBOARD) {
+                    navController.navigate(
+                        Routes.DASHBOARD
+                    ) {
                         popUpTo(Routes.AUTH) {
                             inclusive = true
                         }
@@ -87,6 +91,7 @@ fun MedMinderNavGraph(
         composable(Routes.ADD) {
             AddMedicationScreen(
                 medicationDao = medicationDao,
+                medicineRepository = medicineRepository,
                 medication = null,
                 onBack = {
                     navController.popBackStack()
@@ -134,6 +139,7 @@ fun MedMinderNavGraph(
             } else {
                 EditMedicationDestination(
                     medicationDao = medicationDao,
+                    medicineRepository = medicineRepository,
                     medicationId = medicationId,
                     onBack = {
                         navController.popBackStack()
@@ -150,6 +156,7 @@ fun MedMinderNavGraph(
 @Composable
 private fun EditMedicationDestination(
     medicationDao: MedicationDao,
+    medicineRepository: MedicineRepository,
     medicationId: Long,
     onBack: () -> Unit,
     onSaved: () -> Unit
@@ -192,6 +199,7 @@ private fun EditMedicationDestination(
         else -> {
             AddMedicationScreen(
                 medicationDao = medicationDao,
+                medicineRepository = medicineRepository,
                 medication = medication,
                 onBack = onBack,
                 onSaved = onSaved

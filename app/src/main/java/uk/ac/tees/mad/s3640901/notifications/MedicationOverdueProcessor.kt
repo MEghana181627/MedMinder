@@ -8,7 +8,8 @@ import uk.ac.tees.mad.s3640901.data.MedicationEntity
 
 object MedicationOverdueProcessor {
 
-    private const val ONE_HOUR_MILLIS = 60 * 60 * 1000L
+    private const val ONE_HOUR_MILLIS =
+        60L * 60L * 1000L
 
     suspend fun process(
         context: Context,
@@ -27,22 +28,29 @@ object MedicationOverdueProcessor {
                         notBeforeMillis = medication.createdAt
                     )
 
-                val isOverdue =
-                    previousDose != null &&
-                            nowMillis >= previousDose + ONE_HOUR_MILLIS
-
-                val hasOutcome =
-                    previousDose?.let {
-                        medicationDao.findDoseOutcome(
-                            medicationId = medication.id,
-                            scheduledAt = it
+                if (previousDose == null) {
+                    MedicationReminderScheduler
+                        .scheduleForMedication(
+                            context = context,
+                            medication = medication,
+                            afterMillis = nowMillis
                         )
-                    } != null
+
+                    return@forEach
+                }
+
+                val overdue =
+                    nowMillis >= previousDose + ONE_HOUR_MILLIS
+
+                val existingOutcome =
+                    medicationDao.findDoseOutcome(
+                        medicationId = medication.id,
+                        scheduledAt = previousDose
+                    )
 
                 if (
-                    previousDose != null &&
-                    isOverdue &&
-                    !hasOutcome
+                    overdue &&
+                    existingOutcome == null
                 ) {
                     medicationDao.saveDoseOutcome(
                         MedicationDoseOutcomeEntity(
@@ -63,11 +71,12 @@ object MedicationOverdueProcessor {
                     )
                 }
 
-                MedicationReminderScheduler.scheduleForMedication(
-                    context = context,
-                    medication = medication,
-                    afterMillis = nowMillis
-                )
+                MedicationReminderScheduler
+                    .scheduleForMedication(
+                        context = context,
+                        medication = medication,
+                        afterMillis = nowMillis
+                    )
             }
     }
 }

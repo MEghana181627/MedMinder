@@ -8,11 +8,13 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -93,9 +96,7 @@ fun DashboardScreen(
     }
 
     val medicationById = remember(medications) {
-        medications.associateBy { medication ->
-            medication.id
-        }
+        medications.associateBy { it.id }
     }
 
     val missedOutcomes = remember(
@@ -114,7 +115,7 @@ fun DashboardScreen(
                     }
             }
             .sortedByDescending { pair ->
-                pair.second.scheduledAt
+                pair.second.recordedAt
             }
     }
 
@@ -164,11 +165,12 @@ fun DashboardScreen(
                     )
                 )
 
-                MedicationReminderScheduler.scheduleNextForMedication(
-                    context = context,
-                    medication = medication,
-                    afterMillis = scheduledAt + 1L
-                )
+                MedicationReminderScheduler
+                    .scheduleNextForMedication(
+                        context = context,
+                        medication = medication,
+                        afterMillis = scheduledAt + 1L
+                    )
             }
         }
     }
@@ -192,10 +194,11 @@ fun DashboardScreen(
     ) {
         scope.launch {
             withContext(Dispatchers.IO) {
-                MedicationReminderScheduler.cancelAllForMedication(
-                    context = context,
-                    medication = medication
-                )
+                MedicationReminderScheduler
+                    .cancelAllForMedication(
+                        context = context,
+                        medication = medication
+                    )
 
                 medicationDao.deactivateMedication(
                     medicationId = medication.id
@@ -209,10 +212,11 @@ fun DashboardScreen(
     ) {
         scope.launch {
             withContext(Dispatchers.IO) {
-                MedicationReminderScheduler.cancelAllForMedication(
-                    context = context,
-                    medication = medication
-                )
+                MedicationReminderScheduler
+                    .cancelAllForMedication(
+                        context = context,
+                        medication = medication
+                    )
 
                 medicationDao.deleteDoseOutcomesForMedication(
                     medicationId = medication.id
@@ -222,8 +226,8 @@ fun DashboardScreen(
 
                 medication.photoPath
                     ?.takeIf { it.isNotBlank() }
-                    ?.let { photoPath ->
-                        File(photoPath).delete()
+                    ?.let { path ->
+                        File(path).delete()
                     }
             }
         }
@@ -393,6 +397,19 @@ private fun DashboardContent(
             TopAppBar(
                 title = {
                     Text("Medication Dashboard")
+                },
+                actions = {
+                    TextButton(
+                        onClick = onAddMedication
+                    ) {
+                        Text("Add")
+                    }
+
+                    TextButton(
+                        onClick = onOpenHistory
+                    ) {
+                        Text("History")
+                    }
                 }
             )
         }
@@ -412,16 +429,16 @@ private fun DashboardContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(vertical = 16.dp)
+                .padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(vertical = 10.dp)
         ) {
             if (missedOutcomes.isNotEmpty()) {
                 item {
                     Text(
                         text = "Missed Medications",
                         color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -458,7 +475,7 @@ private fun DashboardContent(
             item {
                 Text(
                     text = "Upcoming Medications",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -500,24 +517,6 @@ private fun DashboardContent(
                     )
                 }
             }
-
-            item {
-                Button(
-                    onClick = onAddMedication,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Add Another Medication")
-                }
-            }
-
-            item {
-                OutlinedButton(
-                    onClick = onOpenHistory,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("My History")
-                }
-            }
         }
     }
 }
@@ -543,22 +542,29 @@ private fun EmptyDashboardContent(
         )
 
         Text(
-            text = "Add a medication to begin managing your schedule.",
+            text = "Use Add or History at the top of the screen.",
             modifier = Modifier.padding(top = 12.dp)
         )
 
-        Button(
-            onClick = onAddMedication,
-            modifier = Modifier.padding(top = 24.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Add Medication")
-        }
+            Button(
+                onClick = onAddMedication,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Add")
+            }
 
-        OutlinedButton(
-            onClick = onOpenHistory,
-            modifier = Modifier.padding(top = 12.dp)
-        ) {
-            Text("My History")
+            OutlinedButton(
+                onClick = onOpenHistory,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("History")
+            }
         }
     }
 }

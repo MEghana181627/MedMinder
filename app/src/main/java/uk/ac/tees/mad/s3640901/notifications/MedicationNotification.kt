@@ -28,16 +28,18 @@ object MedicationNotification {
             "Medication reminders",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Dose and missed-medication reminders"
+            description = "Medication dose and missed-dose reminders"
         }
 
         val notificationManager =
-            context.getSystemService(NotificationManager::class.java)
+            context.getSystemService(
+                NotificationManager::class.java
+            )
 
         notificationManager?.createNotificationChannel(channel)
     }
 
-    fun showDoseReminder(
+    fun showEarlyReminder(
         context: Context,
         medicationName: String,
         scheduledAt: Long,
@@ -45,10 +47,24 @@ object MedicationNotification {
     ) {
         showNotification(
             context = context,
-            title = "Medication reminder",
-            message = "A dose of $medicationName is scheduled at ${
+            title = "Upcoming medication",
+            message = "$medicationName is scheduled in one hour at ${
                 formatTime(scheduledAt)
             }.",
+            notificationId = notificationId
+        )
+    }
+
+    fun showDoseDueNow(
+        context: Context,
+        medicationName: String,
+        scheduledAt: Long,
+        notificationId: Int
+    ) {
+        showNotification(
+            context = context,
+            title = "Medication due now",
+            message = "It is time to take $medicationName.",
             notificationId = notificationId
         )
     }
@@ -62,9 +78,9 @@ object MedicationNotification {
         showNotification(
             context = context,
             title = "Medication missed",
-            message = "The scheduled dose of $medicationName at ${
+            message = "The dose of $medicationName scheduled at ${
                 formatTime(scheduledAt)
-            } was missed.",
+            } was not recorded.",
             notificationId = notificationId
         )
     }
@@ -99,7 +115,9 @@ object MedicationNotification {
                     .bigText(message)
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setVisibility(
+                NotificationCompat.VISIBILITY_PRIVATE
+            )
             .setAutoCancel(true)
             .build()
 
@@ -108,11 +126,13 @@ object MedicationNotification {
                 .from(context)
                 .notify(notificationId, notification)
         } catch (_: SecurityException) {
-            // Permission may have been revoked while the app was running.
+            // Notification permission may have been revoked.
         }
     }
 
-    private fun formatTime(timeMillis: Long): String {
+    private fun formatTime(
+        timeMillis: Long
+    ): String {
         return SimpleDateFormat(
             "EEE, dd MMM HH:mm",
             Locale.getDefault()
