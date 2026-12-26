@@ -27,9 +27,9 @@ abstract class MedMinderDatabase : RoomDatabase() {
         private val MIGRATION_1_2 =
             object : Migration(1, 2) {
                 override fun migrate(
-                    database: SupportSQLiteDatabase
+                    db: SupportSQLiteDatabase
                 ) {
-                    database.execSQL(
+                    db.execSQL(
                         "ALTER TABLE medications ADD COLUMN photoPath TEXT"
                     )
                 }
@@ -38,9 +38,9 @@ abstract class MedMinderDatabase : RoomDatabase() {
         private val MIGRATION_2_3 =
             object : Migration(2, 3) {
                 override fun migrate(
-                    database: SupportSQLiteDatabase
+                    db: SupportSQLiteDatabase
                 ) {
-                    database.execSQL(
+                    db.execSQL(
                         """
                         CREATE TABLE IF NOT EXISTS medication_dose_outcomes (
                             medicationId INTEGER NOT NULL,
@@ -57,9 +57,9 @@ abstract class MedMinderDatabase : RoomDatabase() {
         private val MIGRATION_3_4 =
             object : Migration(3, 4) {
                 override fun migrate(
-                    database: SupportSQLiteDatabase
+                    db: SupportSQLiteDatabase
                 ) {
-                    database.execSQL(
+                    db.execSQL(
                         """
                         ALTER TABLE medication_dose_outcomes
                         ADD COLUMN dismissedAt INTEGER
@@ -71,16 +71,16 @@ abstract class MedMinderDatabase : RoomDatabase() {
         private val MIGRATION_4_5 =
             object : Migration(4, 5) {
                 override fun migrate(
-                    database: SupportSQLiteDatabase
+                    db: SupportSQLiteDatabase
                 ) {
-                    database.execSQL(
+                    db.execSQL(
                         """
                         ALTER TABLE medications
                         ADD COLUMN createdAt INTEGER NOT NULL DEFAULT 0
                         """.trimIndent()
                     )
 
-                    database.execSQL(
+                    db.execSQL(
                         """
                         UPDATE medications
                         SET createdAt = ${System.currentTimeMillis()}
@@ -92,16 +92,16 @@ abstract class MedMinderDatabase : RoomDatabase() {
         private val MIGRATION_5_6 =
             object : Migration(5, 6) {
                 override fun migrate(
-                    database: SupportSQLiteDatabase
+                    db: SupportSQLiteDatabase
                 ) {
-                    database.execSQL(
+                    db.execSQL(
                         """
                         ALTER TABLE medications
                         ADD COLUMN genericName TEXT
                         """.trimIndent()
                     )
 
-                    database.execSQL(
+                    db.execSQL(
                         """
                         ALTER TABLE medications
                         ADD COLUMN brandName TEXT
@@ -113,9 +113,9 @@ abstract class MedMinderDatabase : RoomDatabase() {
         private val MIGRATION_6_7 =
             object : Migration(6, 7) {
                 override fun migrate(
-                    database: SupportSQLiteDatabase
+                    db: SupportSQLiteDatabase
                 ) {
-                    database.execSQL(
+                    db.execSQL(
                         """
                         ALTER TABLE medications
                         ADD COLUMN deactivatedAt INTEGER

@@ -1,7 +1,3 @@
-@file:OptIn(
-    androidx.compose.material3.ExperimentalMaterial3Api::class
-)
-
 package uk.ac.tees.mad.s3640901.ui.navigation
 
 import androidx.compose.foundation.layout.Box
@@ -40,9 +36,7 @@ private object Routes {
     const val HISTORY = "history"
     const val EDIT = "edit/{medicationId}"
 
-    fun editMedication(
-        id: Long
-    ): String {
+    fun editMedication(id: Long): String {
         return "edit/$id"
     }
 }
